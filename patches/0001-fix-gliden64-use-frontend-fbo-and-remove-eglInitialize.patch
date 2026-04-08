@@ -1,0 +1,37 @@
+diff --git a/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp b/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
+index 5762a7e..40b865f 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
+@@ -16,6 +16,11 @@
+ 
+ #include <libretro_private.h>
+ #include <mupen64plus-next_common.h>
++
++// GLSM hw_render callback — provides the frontend's FBO via get_current_framebuffer().
++// Defined in libretro-common/glsm/glsm.c (non-static global).
++extern "C" struct retro_hw_render_callback hw_render;
++
+ using namespace opengl;
+ 
+ #ifdef __cplusplus
+@@ -76,9 +81,9 @@ bool DisplayWindowMupen64plus::_start()
+ 	_getDisplaySize();
+ 	_setBufferSize();
+ 
+-#ifdef EGL
+-	eglInitialize(eglGetDisplay(EGL_DEFAULT_DISPLAY), nullptr, nullptr);
+-#endif // EGL
++	// NOTE: eglInitialize removed — the EGL display is managed by the
++	// libretro frontend (minarch/RetroArch).  Re-initialising it here
++	// can corrupt the frontend's EGL/GL context state.
+ 
+ 	LOG(LOG_VERBOSE, "[GlideN64]: Create setting videomode %dx%d", m_screenWidth, m_screenHeight);
+ 	return true;
+@@ -204,5 +209,7 @@ void DisplayWindowMupen64plus::_readScreen2(void * _dest, int * _width, int * _h
+ 
+ graphics::ObjectHandle DisplayWindowMupen64plus::_getDefaultFramebuffer()
+ {
++	if (hw_render.get_current_framebuffer)
++		return graphics::ObjectHandle(hw_render.get_current_framebuffer());
+ 	return graphics::ObjectHandle::null;
+ }

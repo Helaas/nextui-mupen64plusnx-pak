@@ -35,13 +35,14 @@ MPN_CPUFLAGS := -DARM -DARM64
 
 # Common build flags passed to the mupen64plus-libretro-nx Makefile.
 # WITH_DYNAREC=aarch64 enables the aarch64 dynamic recompiler.
-# HAVE_NEON=1 enables NEON SIMD optimisations.
-# FORCE_GLES=1 is required for the upstream unix platform to select
-# libGLESv2 instead of falling back to desktop OpenGL (-lGL).
+# HAVE_NEON=0 because the build targets aarch64 (uses intrinsics, not armv7 NEON asm).
+# FORCE_GLES3=1 selects OpenGL ES 3.x (-DGLES3) which gives GLideN64
+# separate read/draw framebuffers, glBlitFramebuffer, PBOs, and other
+# features it needs for proper framebuffer emulation on Mali-G31.
 COMMON_FLAGS := platform=unix \
                 WITH_DYNAREC=aarch64 \
                 HAVE_NEON=0 \
-                FORCE_GLES=1
+                FORCE_GLES3=1
 
 # Sysroot fixups for tg5050/my355 toolchains:
 # - Missing Khronos headers for EGL/GLES (`EGL/*.h`, `KHR/khrplatform.h`)
@@ -94,7 +95,13 @@ $(SENTINEL):
 	fi
 	@cd $(CACHE_DIR) && \
 		git fetch --depth=1 origin $(MPN_HASH) && \
-		git checkout $(MPN_HASH)
+		git checkout -f $(MPN_HASH)
+	@echo "==> Applying patches"
+	@cd $(CACHE_DIR) && \
+		for p in $(CURDIR)/patches/*.patch; do \
+			echo "  Applying $$(basename $$p)"; \
+			git apply --whitespace=nowarn "$$p" || exit 1; \
+		done
 	@touch $(SENTINEL)
 
 ###########################################################

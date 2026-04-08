@@ -1,0 +1,33 @@
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 7665666..c6d4895 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -2058,15 +2058,25 @@ void retro_run (void)
+              emuThreadRunning = true;
+           }
+        }
+-       
+-       glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
++
++       /* GLideN64 manages its own GL state through an internal cache
++        * (CachedFunctions / FunctionWrapper) that bypasses GLSM's rgl*
++        * interceptors.  Calling glsm_state_bind/unbind modifies the real
++        * GL state behind GLideN64's back, which desynchronises the cache
++        * and causes the GPU driver to crash after several frames.
++        *
++        * In frontends that use a dedicated GL context for the core (e.g.
++        * minarch's shared-context model) the state reset performed by
++        * glsm_state_unbind is unnecessary — the frontend composites in a
++        * separate context.  Skip both calls so GLideN64 has full ownership
++        * of the GL state in its context. */
+     }
+ 
+     co_switch(game_thread);
+ 
+     if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
+     {
+-       glsm_ctl(GLSM_CTL_STATE_UNBIND, NULL);
++       /* See comment above — GLSM state unbind skipped for GLideN64. */
+     }
+     
+     if (libretro_swap_buffer)

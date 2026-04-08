@@ -1,0 +1,21 @@
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.cpp
+index e539e90..5649031 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_CachedFunctions.cpp
+@@ -94,8 +94,14 @@ u32 CachedEnable::get()
+ /*---------------CachedBindFramebuffer-------------*/
+ 
+ void CachedBindFramebuffer::bind(graphics::Parameter _target, graphics::ObjectHandle _name) {
+-	if (update(_target, _name))
+-		glBindFramebuffer(GLenum(_target), GLuint(_name));
++	update(_target, _name);
++	// Always issue the real GL call.  In a libretro environment GLSM's
++	// glsm_state_unbind() calls glBindFramebuffer(GL_FRAMEBUFFER, 0)
++	// directly — bypassing this cache — which desynchronises the cached
++	// value from the actual GL state.  Skipping a redundant bind saves
++	// almost nothing on GLES, but a stale cache entry can direct
++	// rendering to the wrong framebuffer and crash the driver.
++	glBindFramebuffer(GLenum(_target), GLuint(_name));
+ }
+ 
+ /*---------------CachedBindRenderbuffer-------------*/
