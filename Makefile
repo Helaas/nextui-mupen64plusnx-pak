@@ -44,13 +44,14 @@ COMMON_FLAGS := platform=unix \
                 FORCE_GLES=1
 
 # Sysroot fixups for tg5050/my355 toolchains:
-# - Missing KHR/khrplatform.h (required by GLES2/gl2.h)
-# - libGLESv2.so is an empty stub (no GL symbols exported)
-# We provide the header via sysroot-fix/ and tell the linker to
-# allow unresolved GL symbols (resolved at runtime by the device
-# GPU driver — Mali on both tg5050 and my355).
+# - Missing Khronos headers for EGL/GLES (`EGL/*.h`, `KHR/khrplatform.h`)
+# - tg5050 lacks libEGL in the sysroot
+# - libGLESv2.so is an empty stub on both platforms
+# We provide the headers via sysroot-fix/ and relax GL/EGL symbol
+# resolution so the device GPU stack can satisfy them at runtime.
 SYSROOT_FIX_CFLAGS := -I/workspace/sysroot-fix
-SYSROOT_FIX_GL     := GL_LIB="-lGLESv2 -Wl,--unresolved-symbols=ignore-all"
+TG5050_GL_FIX      := EGL_LIB= GL_LIB="-lGLESv2 -Wl,--unresolved-symbols=ignore-all"
+MY355_GL_FIX       := GL_LIB="-lGLESv2 -Wl,--unresolved-symbols=ignore-all"
 
 # Parallel jobs inside container (auto-detect)
 JOBS := $$(nproc)
@@ -127,10 +128,10 @@ tg5040: $(SENTINEL)
 
 # tg5050/my355: need KHR header fix + linker override for empty GLES stubs
 tg5050: $(SENTINEL)
-	$(call docker_build,$(TG5050_TOOLCHAIN),$(TG5050_CPU),tg5050,$(SYSROOT_FIX_CFLAGS),$(SYSROOT_FIX_GL))
+	$(call docker_build,$(TG5050_TOOLCHAIN),$(TG5050_CPU),tg5050,$(SYSROOT_FIX_CFLAGS),$(TG5050_GL_FIX))
 
 my355: $(SENTINEL)
-	$(call docker_build,$(MY355_TOOLCHAIN),$(MY355_CPU),my355,$(SYSROOT_FIX_CFLAGS),$(SYSROOT_FIX_GL))
+	$(call docker_build,$(MY355_TOOLCHAIN),$(MY355_CPU),my355,$(SYSROOT_FIX_CFLAGS),$(MY355_GL_FIX))
 
 ###########################################################
 # Packaging — assemble .pak directories
