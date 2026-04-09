@@ -26,23 +26,36 @@ TG5050_TOOLCHAIN := ghcr.io/loveretro/tg5050-toolchain:latest
 MY355_TOOLCHAIN  := ghcr.io/loveretro/my355-toolchain:latest
 
 # Platform-specific CPU tuning flags
-TG5040_CPU := -mcpu=cortex-a53 -mtune=cortex-a53
-TG5050_CPU := -mcpu=cortex-a55 -mtune=cortex-a55
-MY355_CPU  := -mcpu=cortex-a55 -mtune=cortex-a55
+# +crc enables ARMv8 hardware CRC32 instructions (used by GLideN64 texture hashing).
+TG5040_CPU := -mcpu=cortex-a53+crc -mtune=cortex-a53
+TG5050_CPU := -mcpu=cortex-a55+crc -mtune=cortex-a55
+MY355_CPU  := -mcpu=cortex-a55+crc -mtune=cortex-a55
 
 # ARM64 architecture defines for mupen64plus-nx dynarec/CPU code.
 MPN_CPUFLAGS := -DARM -DARM64
 
 # Common build flags passed to the mupen64plus-libretro-nx Makefile.
 # WITH_DYNAREC=aarch64 enables the aarch64 dynamic recompiler.
-# HAVE_NEON=0 because the build targets aarch64 (uses intrinsics, not armv7 NEON asm).
+# HAVE_NEON=0 because the stock HAVE_NEON path pulls in armv7-only .S
+# assembly; a separate patch (0004) enables the aarch64-compatible NEON
+# intrinsics (3DMathNeon.cpp, gSPNeon.cpp) via NEON_INTRINSICS_ONLY.
 # FORCE_GLES3=1 selects OpenGL ES 3.x (-DGLES3) which gives GLideN64
 # separate read/draw framebuffers, glBlitFramebuffer, PBOs, and other
 # features it needs for proper framebuffer emulation on Mali-G31.
+# HAVE_THR_AL=1 enables the Angrylion software renderer (CPU-based, most accurate).
+# LLE=1 enables CXD4 low-level RSP emulation.
+# HAVE_PARALLEL_RSP=1 enables ParaLLEl JIT-compiled LLE RSP.
+# HAVE_LTCG=1 enables link-time optimization across compilation units.
+# NEON_INTRINSICS_ONLY=1 compiles NEON math .cpp files without armv7 .S asm.
 COMMON_FLAGS := platform=unix \
                 WITH_DYNAREC=aarch64 \
                 HAVE_NEON=0 \
-                FORCE_GLES3=1
+                FORCE_GLES3=1 \
+                HAVE_THR_AL=1 \
+                LLE=1 \
+                HAVE_PARALLEL_RSP=1 \
+                HAVE_LTCG=1 \
+                NEON_INTRINSICS_ONLY=1
 
 # Sysroot fixups for tg5050/my355 toolchains:
 # - Missing Khronos headers for EGL/GLES (`EGL/*.h`, `KHR/khrplatform.h`)
@@ -120,7 +133,7 @@ define docker_build
 			make clean && \
 			make \
 				$(COMMON_FLAGS) \
-				CPUFLAGS="$(MPN_CPUFLAGS) $(2) $(4) -fomit-frame-pointer -ffast-math" \
+				CPUFLAGS="$(MPN_CPUFLAGS) $(2) $(4) -fomit-frame-pointer -ffast-math -funroll-loops" \
 				$(5) \
 				-j$(JOBS) && \
 			$${CROSS_COMPILE}strip $(UPSTREAM_CORE_SONAME) \

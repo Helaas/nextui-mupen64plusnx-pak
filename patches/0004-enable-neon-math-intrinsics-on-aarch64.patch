@@ -1,0 +1,21 @@
+diff --git a/Makefile.common b/Makefile.common
+index 72aef3a..66cc6b4 100644
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -484,6 +484,16 @@ else
+ 	SOURCES_CXX   += $(VIDEODIR_GLIDEN64)/src/3DMath.cpp
+ endif
+ 
++# NEON_INTRINSICS_ONLY: compile the aarch64-compatible NEON intrinsics
++# (.cpp) for 3D math and vertex transforms, without the armv7-only .S asm.
++ifeq ($(NEON_INTRINSICS_ONLY),1)
++CFLAGS   += -DHAVE_NEON -D__ARM_NEON__ -D__NEON_OPT
++CXXFLAGS += -DHAVE_NEON -D__ARM_NEON__ -D__NEON_OPT
++SOURCES_CXX := $(filter-out $(VIDEODIR_GLIDEN64)/src/3DMath.cpp,$(SOURCES_CXX))
++SOURCES_CXX += $(VIDEODIR_GLIDEN64)/src/Neon/3DMathNeon.cpp \
++               $(VIDEODIR_GLIDEN64)/src/Neon/gSPNeon.cpp
++endif
++
+ ifneq ($(platform), $(filter $(platform), ios-arm64 tvos-arm64))
+ 	EGL_LIB ?= -lEGL
+ else
